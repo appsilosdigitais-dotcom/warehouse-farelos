@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warehouse Intelligence | Gestão de Estoque</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0f172a; --accent: #3b82f6; --success: #10b981; --danger: #ef4444;
+            --bg-main: #f8fafc; --bg-card: #ffffff; --text-main: #1e293b;
+            --text-muted: #64748b; --border: #e2e8f0; --radius: 12px;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-main); color: var(--text-main); }
+
+        .app-wrapper { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { background: var(--primary); color: white; padding: 20px; display: flex; flex-direction: column; gap: 25px; overflow-y: auto; height: 100vh; position: sticky; top: 0; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; margin-bottom: 10px; }
+        .brand span { color: var(--accent); }
+        
+        .nav-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; color: #94a3b8; letter-spacing: 1px; margin-bottom: 10px; display: block; border-bottom: 1px solid #334155; padding-bottom: 5px; }
+        
+        .input-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+        .input-group label { font-size: 0.7rem; color: #cbd5e1; }
+        .input-group select, .input-group input { background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 8px; color: white; font-size: 0.85rem; }
+        
+        .btn { padding: 10px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; transition: 0.2s; font-size: 0.85rem; }
+        .btn-primary { background: var(--accent); color: white; margin-top: 5px; }
+        .btn-primary:hover { background: #2563eb; }
+
+        /* Configuração de Capacidades */
+        .cap-settings { background: #1e293b; padding: 12px; border-radius: 8px; margin-top: 10px; }
+        .cap-input-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+        .cap-input-row span { font-size: 0.7rem; color: #94a3b8; }
+        .cap-input-row input { width: 80px; padding: 4px; font-size: 0.75rem; text-align: right; }
+
+        /* Main */
+        .main-content { padding: 30px; display: flex; flex-direction: column; gap: 24px; }
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; }
+        .unit-filters { display: flex; gap: 8px; background: #e2e8f0; padding: 4px; border-radius: 8px; }
+        .filter-btn { padding: 6px 14px; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; background: transparent; color: var(--text-muted); font-size: 0.8rem; }
+        .filter-btn.active { background: white; color: var(--primary); box-shadow: var(--shadow); }
+
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .kpi-card { background: var(--bg-card); padding: 18px; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); }
+        .kpi-card .label { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
+        .kpi-card .value { font-size: 1.4rem; font-weight: 800; color: var(--primary); margin: 5px 0; }
+
+        .viz-grid { display: grid; grid-template-columns: 1fr 350px; gap: 24px; }
+        .scene-box { background: white; border-radius: var(--radius); height: 400px; border: 1px solid var(--border); overflow: hidden; position: relative; }
+        #canvas-3d { width: 100%; height: 100%; }
+
+        .report-panel { background: white; padding: 20px; border-radius: var(--radius); border: 1px solid var(--border); }
+        .progress-bg { background: #f1f5f9; height: 8px; border-radius: 10px; margin-top: 5px; overflow: hidden; }
+        .progress-fill { height: 100%; transition: width 0.5s ease; }
+
+        .table-container { background: white; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        th { background: #f8fafc; padding: 12px; text-align: left; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+        td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+        
+        .btn-delete { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.65rem; }
+        .btn-delete:hover { background: #dc2626; color: white; }
+
+        .tag { padding: 3px 8px; border-radius: 10px; font-size: 0.65rem; font-weight: 700; }
+        .tag-in { background: #dcfce7; color: #166534; }
+        .tag-out { background: #fee2e2; color: #991b1b; }
+
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 1000; }
+        .toast { background: var(--primary); color: white; padding: 12px 20px; border-radius: 8px; margin-top: 10px; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+    <div id="toast-container"></div>
+
+    <div class="app-wrapper">
+        <aside class="sidebar">
+            <div class="brand">🏭 <span>WAREHOUSE</span> IQ</div>
+            
+            <div class="nav-section">
+                <span class="nav-label">Configuração de Silos (kg)</span>
+                <div id="ui-config-caps" class="cap-settings">
+                    <!-- Gerado dinamicamente -->
+                </div>
+            </div>
+
+            <div class="nav-section">
+                <span class="nav-label">Novo Lançamento</span>
+                <div class="input-group">
+                    <label>Unidade</label>
+                    <select id="ui-unidade"></select>
+                </div>
+                <div class="input-group">
+                    <label>Produto</label>
+                    <select id="ui-produto"></select>
+                </div>
+                <div class="input-group">
+                    <label>Tipo</label>
+                    <select id="ui-tipo">
+                        <option value="Entrada">Entrada (+)</option>
+                        <option value="Saida">Saída (-)</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Peso (kg)</label>
+                    <input type="number" id="ui-peso" value="1000">
+                </div>
+                <button class="btn btn-primary" id="btn-salvar" style="width: 100%;">Lançar Movimentação</button>
+            </div>
+            
+            <button class="btn" id="btn-exportar" style="background:#334155; color:white; margin-top: auto;">Exportar Planilha</button>
+        </aside>
+
+        <main class="main-content">
+            <header class="dashboard-header">
+                <div>
+                    <h2 style="font-weight: 800;">Dashboard de Farelos</h2>
+                    <p style="color:var(--text-muted); font-size: 0.8rem;">Dados sincronizados com Firebase Cloud</p>
+                </div>
+                <div class="unit-filters">
+                    <button class="filter-btn active" data-unit="null">Global</button>
+                    <button class="filter-btn" data-unit="Camera">Camera</button>
+                    <button class="filter-btn" data-unit="Warpol">Warpol</button>
+                </div>
+            </header>
+
+            <section class="kpi-row">
+                <div class="kpi-card">
+                    <p class="label">Estoque Físico</p>
+                    <p class="value" id="kpi-total">0 t</p>
+                </div>
+                <div class="kpi-card">
+                    <p class="label">Ocupação Global</p>
+                    <p class="value" id="kpi-ocupacao">0%</p>
+                    <div class="progress-bg"><div id="kpi-ocup-bar" class="progress-fill" style="background:var(--accent); width:0%;"></div></div>
+                </div>
+                <div class="kpi-card">
+                    <p class="label">Espaço Livre</p>
+                    <p class="value" id="kpi-livre">0 t</p>
+                </div>
+                <div class="kpi-card">
+                    <p class="label">Status</p>
+                    <p class="value" style="color:var(--success); font-size: 1rem;">● Nuvem Conectada</p>
+                </div>
+            </section>
+
+            <div class="viz-grid">
+                <div class="scene-box">
+                    <div id="canvas-3d"></div>
+                    <div style="position:absolute; bottom:10px; left:10px; font-size:0.6rem; color:#94a3b8;">Visualização 3D Volumétrica</div>
+                </div>
+                <div class="report-panel">
+                    <p style="font-weight: 800; font-size: 0.9rem; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">Monitoramento por Produto</p>
+                    <div id="report-details"></div>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Horário</th>
+                            <th>Unidade</th>
+                            <th>Produto</th>
+                            <th>Operação</th>
+                            <th>Volume</th>
+                            <th>Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body"></tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script type="importmap">
+        { 
+            "imports": { 
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js", 
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+                "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+                "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+            } 
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { initializeApp } from "firebase/app";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, limit, doc, deleteDoc } from "firebase/firestore";
+
+        // --- CONFIGURAÇÃO FIREBASE ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyDKQN-WNR34khAA3Nyiv2oRJUTCZJXck5U",
+            authDomain: "warehouse-intelligence-8a229.firebaseapp.com",
+            projectId: "warehouse-intelligence-8a229",
+            storageBucket: "warehouse-intelligence-8a229.firebasestorage.app",
+            messagingSenderId: "1042373612887",
+            appId: "1:1042373612887:web:31eeeeabe11abdbc2a5a12"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- ENGINE 3D ---
+        class Engine3D {
+            constructor() {
+                this.container = document.getElementById('canvas-3d');
+                this.piles = {};
+                this.init();
+            }
+            init() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0xffffff);
+                this.camera = new THREE.PerspectiveCamera(40, this.container.clientWidth / this.container.clientHeight, 0.1, 1000);
+                this.camera.position.set(12, 12, 12);
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+                this.container.appendChild(this.renderer.domElement);
+                new OrbitControls(this.camera, this.renderer.domElement);
+                
+                this.scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+                const sun = new THREE.DirectionalLight(0xffffff, 1); sun.position.set(5, 10, 5); this.scene.add(sun);
+                
+                const floor = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0xeeeeee }));
+                this.scene.add(floor);
+
+                this.piles['Canola'] = this.createPile(0xd4a373, -5);
+                this.piles['Carinata'] = this.createPile(0xc99a7a, 0);
+                this.piles['Girassol'] = this.createPile(0x7dad6b, 5);
+                this.animate();
+            }
+            createPile(color, x) {
+                const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.5, 1, 32), new THREE.MeshStandardMaterial({ color }));
+                mesh.position.set(x, 0.5, 0); this.scene.add(mesh); return mesh;
+            }
+            update(data) {
+                for(let p in this.piles) {
+                    const h = Math.max(0.1, (data[p].stock / data[p].cap) * 5);
+                    this.piles[p].scale.y = h; this.piles[p].position.y = h/2;
+                }
+            }
+            animate() { requestAnimationFrame(() => this.animate()); this.renderer.render(this.scene, this.camera); }
+        }
+
+        // --- APP CONTROLLER ---
+        class AppController {
+            constructor() {
+                this.engine = new Engine3D();
+                this.transactions = [];
+                this.filter = null;
+                
+                // Capacidades Iniciais (Podem ser alteradas na UI)
+                this.caps = JSON.parse(localStorage.getItem('wh_caps')) || {
+                    'Camera': { 'Canola': 3000000, 'Girassol': 3000000, 'Carinata': 2000000 },
+                    'Warpol': { 'Canola': 3000000, 'Girassol': 3000000 }
+                };
+
+                this.config = {
+                    units: { 'Camera': ['Canola', 'Girassol', 'Carinata'], 'Warpol': ['Canola', 'Girassol'] },
+                    colors: { 'Canola': '#d4a373', 'Girassol': '#7dad6b', 'Carinata': '#c99a7a' }
+                };
+
+                this.init();
+            }
+
+            init() {
+                this.renderCapInputs();
+                const uiUnit = document.getElementById('ui-unidade');
+                uiUnit.innerHTML = Object.keys(this.config.units).map(u => `<option value="${u}">${u}</option>`).join('');
+                uiUnit.onchange = () => this.updateProds();
+                this.updateProds();
+
+                document.getElementById('btn-salvar').onclick = () => this.save();
+                document.getElementById('btn-exportar').onclick = () => this.export();
+                document.querySelectorAll('.filter-btn').forEach(b => b.onclick = (e) => this.setFilter(e));
+                
+                document.getElementById('table-body').onclick = (e) => {
+                    if(e.target.classList.contains('btn-delete')) this.deleteRow(e.target.dataset.id);
+                };
+
+                this.listen();
+            }
+
+            renderCapInputs() {
+                const container = document.getElementById('ui-config-caps');
+                let html = '';
+                for(let u in this.caps) {
+                    html += `<div style="font-size:0.6rem; color:white; font-weight:800; margin-bottom:5px;">${u.toUpperCase()}</div>`;
+                    for(let p in this.caps[u]) {
+                        html += `
+                        <div class="cap-input-row">
+                            <span>${p}</span>
+                            <input type="number" value="${this.caps[u][p]}" onchange="window.ctrl.updateCap('${u}', '${p}', this.value)">
+                        </div>`;
+                    }
+                }
+                container.innerHTML = html;
+            }
+
+            updateCap(unit, prod, val) {
+                this.caps[unit][prod] = parseFloat(val);
+                localStorage.setItem('wh_caps', JSON.stringify(this.caps));
+                this.refresh();
+            }
+
+            updateProds() {
+                const u = document.getElementById('ui-unidade').value;
+                document.getElementById('ui-produto').innerHTML = this.config.units[u].map(p => `<option value="${p}">${p}</option>`).join('');
+            }
+
+            setFilter(e) {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                this.filter = e.target.dataset.unit === 'null' ? null : e.target.dataset.unit;
+                this.refresh();
+            }
+
+            async save() {
+                const data = {
+                    ts: new Date().toISOString(),
+                    unidade: document.getElementById('ui-unidade').value,
+                    produto: document.getElementById('ui-produto').value,
+                    tipo: document.getElementById('ui-tipo').value,
+                    peso: parseFloat(document.getElementById('ui-peso').value)
+                };
+                await addDoc(collection(db, "movimentacoes"), data);
+                this.toast("✅ Movimentação Salva!");
+            }
+
+            async deleteRow(id) {
+                if(confirm("Deseja excluir este registro?")) {
+                    await deleteDoc(doc(db, "movimentacoes", id));
+                    this.toast("🗑️ Registro Removido!");
+                }
+            }
+
+            listen() {
+                onSnapshot(query(collection(db, "movimentacoes"), orderBy("ts", "desc"), limit(50)), (snap) => {
+                    this.transactions = [];
+                    snap.forEach(d => this.transactions.push({ id: d.id, ...d.data() }));
+                    this.refresh();
+                });
+            }
+
+            refresh() {
+                const filtered = this.transactions.filter(t => this.filter ? t.unidade === this.filter : true);
+                let tStock = 0, tCap = 0, htmlProds = '';
+                const stockMap = {};
+
+                ['Canola', 'Girassol', 'Carinata'].forEach(p => {
+                    const st = this.transactions.filter(t => t.produto === p && (this.filter ? t.unidade === this.filter : true))
+                        .reduce((acc, t) => acc + (t.tipo === 'Entrada' ? t.peso : -t.peso), 0);
+                    
+                    let cp = 0;
+                    if(this.filter) cp = this.caps[this.filter][p] || 0;
+                    else Object.keys(this.caps).forEach(u => cp += this.caps[u][p] || 0);
+
+                    tStock += st; tCap += cp;
+                    stockMap[p] = { stock: st, cap: cp || 1 };
+
+                    if(cp > 0) {
+                        const pct = Math.min(100, (st/cp)*100);
+                        htmlProds += `
+                        <div style="margin-bottom:15px">
+                            <div style="display:flex; justify-content:space-between; font-size:0.75rem; font-weight:600;">
+                                <span>${p}</span>
+                                <span style="color:var(--text-muted)">${(st/1000).toFixed(1)}t / ${(cp/1000).toFixed(1)}t</span>
+                            </div>
+                            <div class="progress-bg"><div class="progress-fill" style="width:${pct}%; background:${this.config.colors[p]}"></div></div>
+                        </div>`;
+                    }
+                });
+
+                document.getElementById('kpi-total').textContent = (tStock/1000).toFixed(1) + ' t';
+                const totalPct = tCap > 0 ? (tStock/tCap)*100 : 0;
+                document.getElementById('kpi-ocupacao').textContent = totalPct.toFixed(1) + '%';
+                document.getElementById('kpi-ocup-bar').style.width = totalPct + '%';
+                document.getElementById('kpi-livre').textContent = Math.max(0, (tCap - tStock)/1000).toFixed(1) + ' t';
+                document.getElementById('report-details').innerHTML = htmlProds;
+
+                document.getElementById('table-body').innerHTML = filtered.map(t => `
+                    <tr>
+                        <td>${new Date(t.ts).toLocaleTimeString()}</td>
+                        <td><b>${t.unidade}</b></td>
+                        <td>${t.produto}</td>
+                        <td><span class="tag ${t.tipo === 'Entrada' ? 'tag-in' : 'tag-out'}">${t.tipo}</span></td>
+                        <td>${t.peso.toLocaleString()} kg</td>
+                        <td><button class="btn-delete" data-id="${t.id}">Excluir</button></td>
+                    </tr>
+                `).join('');
+
+                this.engine.update(stockMap);
+            }
+
+            export() {
+                const ws = XLSX.utils.json_to_sheet(this.transactions);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Estoque");
+                XLSX.writeFile(wb, "Relatorio_Estoque.xlsx");
+            }
+
+            toast(m) {
+                const d = document.createElement('div'); d.className = 'toast'; d.textContent = m;
+                document.getElementById('toast-container').appendChild(d);
+                setTimeout(() => d.remove(), 3000);
+            }
+        }
+
+        window.onload = () => { window.ctrl = new AppController(); };
+    </script>
+</body>
+</html>
